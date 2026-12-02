@@ -1,0 +1,33 @@
+name: Stale pull requests
+
+# Once a day: a contributor's pull request that has waited on its author for
+# a week is marked stale, and closed two weeks later; a comment or a commit of
+# theirs takes the mark away (.github/scripts/stale-pull-requests.js). After
+# tuttle-dev/tuttle's PR stale check
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  checks: read
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        sparse-checkout: .github/scripts
+
+    - name: Mark stale pull requests, and close those stale for two weeks
+      uses: actions/github-script@v8
+      with:
+        script: |
+          const stale = require("./.github/scripts/stale-pull-requests.js");
+          await stale({ github, context, core });
