@@ -74,6 +74,13 @@ class RPCClient:
             time.sleep(0.02)
         raise TimeoutError(f"No event of type {event_type}")
 
+    def wait_until_serving(self, timeout: float = 60.0):
+        """Wait until the core answers at all: a method it does not have is
+        answered, with an error, once it serves. Starting takes as long as
+        its imports, which on a slow, shared runner can take longer than a
+        call may; what each test times is its own calls, not the start."""
+        self.call("test.serving", timeout=timeout)
+
     def close(self):
         self.proc.terminate()
         self.proc.wait(timeout=5)
@@ -82,6 +89,7 @@ class RPCClient:
 @pytest.fixture
 def client():
     c = RPCClient()
+    c.wait_until_serving()
     yield c
     c.close()
 

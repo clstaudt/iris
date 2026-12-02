@@ -10,7 +10,8 @@ on:
   # tests the branch merged into its base
   pull_request:
   workflow_dispatch:
-  # The macOS leg runs once a week (Sundays) and by hand
+  # Once a week (Sundays) as well, for what changes beneath an unchanged
+  # main: the runners' images and tools
   schedule:
     - cron: "30 3 * * 0"
 
@@ -20,10 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         # macOS as the app is built on (pack-electron.yml), for its own code
-        # paths: MLX, CoreAudio, the platform branches. Its minutes count ten
-        # times, so it runs once a week and when started by hand; pushes and
-        # pull requests run Linux
-        os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "macos-15"]') || fromJSON('["ubuntu-latest"]') }}
+        # paths: MLX, CoreAudio, the platform branches. Every run tests both:
+        # the repository is public, so hosted runners cost no minutes
+        os: [ubuntu-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
