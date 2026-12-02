@@ -220,7 +220,10 @@ def test_a_reply_finishes_on_the_server_it_began_on(two):
     conversation.set_host(second.url)
     said += list(stream)
     assert "".join(said) == LONG
-    assert len(first.requests) == 1 and first.requests[0].finished is not None
+    # The stand-in notes the reply finished only after its last bytes went
+    # out, which the stream may have read by then
+    assert len(first.requests) == 1
+    assert wait_until(lambda: first.requests[0].finished is not None, 2.0)
     # The next turn goes to the server switched to
     assert "".join(conversation.chat_stream("What is the capital of France?")) == SHORT
     assert len(second.requests) == 1
