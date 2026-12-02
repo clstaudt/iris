@@ -1,0 +1,33 @@
+name: Pull request checklist
+
+# A contributor's pull request says that the end-to-end test passed on their
+# computer, by its ticked box in the template's checklist
+# (.github/PULL_REQUEST_TEMPLATE.md): CI runs the unit tests, but not the
+# end-to-end test, which needs a language model server. The repository's
+# owner, members and collaborators run it before they merge, so their pull
+# requests are not asked. After tuttle-dev/tuttle's PR template check
+
+on:
+  pull_request:
+    # edited: a box ticked after the pull request was opened
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  checklist:
+    if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+    - name: The end-to-end test passed on the contributor's computer
+      # The body goes through the environment, never into the script itself
+      env:
+        BODY: ${{ github.event.pull_request.body }}
+      run: |
+        if printf '%s\n' "$BODY" | grep -Eiq '^[[:space:]]*[-*] \[x\] The end-to-end test passes'; then
+          echo "The end-to-end test passed on the contributor's computer."
+        else
+          echo "::error::Run the end-to-end test on your computer (cd ui && npm run build && npm run e2e, see docs/development.md), then tick its box in the pull request's checklist."
+          exit 1
+        fi
