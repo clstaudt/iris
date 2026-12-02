@@ -320,3 +320,96 @@ def test_switching_to_italian_with_an_accent_from_english(engine, alone, told):
     Italian twice as likely: faster-whisper loses 5 switches of 195 that it
     heard by itself."""
     assert _wrong(_heard(engine, "it", accented=True), "it", "en") == (alone, told)
+
+
+# ---------------------------------------------------------------------------
+# Falling back to the CPU when CUDA cannot be used (#150 (Speech recognition
+# fails on NVIDIA machines without the CUDA libraries))
+# ---------------------------------------------------------------------------
+
+class CudaFailingModel:
+    """Stands in for faster-whisper's model: loading on CUDA fails the way
+    it does on a machine with a GPU but no CUDA libraries, loading on the
+    CPU works."""
+
+    calls: list = []
+    fail_cuda: Exception | None = RuntimeError("CUDA failed: cublas library not found")
+    fail_always: Exception | None = None
+
+    def __init__(self, model, device, compute_type):
+        type(self).calls.append((model, device, compute_type))
+        if type(self).fail_always is not None:
+            raise type(self).fail_always
+        if device == "cuda" and type(self).fail_cuda is not None:
+            raise type(self).fail_cuda
+
+    def transcribe(self, audio, beam_size, language, vad_filter):
+        info = SimpleNamespace(language="en", all_language_probs=None)
+
+        def segments():
+            yield SimpleNamespace(text=" Hello", no_speech_prob=0.02)
+
+        return segments(), info
+
+
+@pytest.fixture
+def cuda_visible(monkeypatch):
+    monkeypatch.setattr(transcription.ctranslate2, "get_cuda_device_count", lambda: 1)
+
+
+def _cuda_transcriber(monkeypatch, **kwargs):
+    monkeypatch.setattr(transcription, "WhisperModel", CudaFailingModel)
+    CudaFailingModel.calls = []
+    CudaFailingModel.fail_cuda = RuntimeError("CUDA failed: cublas library not found")
+    CudaFailingModel.fail_always = None
+    return WhisperTranscriber(engine="faster-whisper", **kwargs)
+
+
+def test_cuda_without_libraries_falls_back_to_cpu_and_small_model(cuda_visible, monkeypatch):
+    t = _cuda_transcriber(monkeypatch, model="auto", device="auto")
+    assert t.device == "cpu"
+    assert t.model_name == "small"
+    assert t.repo == "Systran/faster-whisper-small"
+    assert CudaFailingModel.calls == [
+        ("large-v3-turbo", "cuda", "float16"),
+        ("small", "cpu", "int8"),
+    ]
+    assert t.transcribe("/fake.wav") == ("Hello", "en")
+
+
+def test_explicit_model_is_kept_on_the_cpu_fallback(cuda_visible, monkeypatch):
+    t = _cuda_transcriber(monkeypatch, model="large-v3-turbo", device="auto")
+    assert t.device == "cpu"
+    assert t.model_name == "large-v3-turbo"
+    assert CudaFailingModel.calls == [
+        ("large-v3-turbo", "cuda", "float16"),
+        ("large-v3-turbo", "cpu", "int8"),
+    ]
+
+
+def test_working_cuda_is_not_fallen_back_from(cuda_visible, monkeypatch):
+    CudaFailingModel.fail_cuda = None
+    monkeypatch.setattr(transcription, "WhisperModel", CudaFailingModel)
+    CudaFailingModel.calls = []
+    t = WhisperTranscriber(model="auto", device="auto", engine="faster-whisper")
+    assert t.device == "cuda"
+    assert t.model_name == "large-v3-turbo"
+    assert CudaFailingModel.calls == [("large-v3-turbo", "cuda", "float16")]
+
+
+def test_a_non_cuda_load_failure_is_not_hidden(cuda_visible, monkeypatch):
+    CudaFailingModel.fail_always = ValueError("no such model: faster-whisper-nope")
+    monkeypatch.setattr(transcription, "WhisperModel", CudaFailingModel)
+    CudaFailingModel.calls = []
+    with pytest.raises(ValueError, match="no such model"):
+        WhisperTranscriber(model="auto", device="auto", engine="faster-whisper")
+    assert len(CudaFailingModel.calls) == 1
+
+
+def test_a_cpu_load_failure_is_not_retried(monkeypatch):
+    CudaFailingModel.fail_always = RuntimeError("CUDA failed: cublas library not found")
+    monkeypatch.setattr(transcription, "WhisperModel", CudaFailingModel)
+    CudaFailingModel.calls = []
+    with pytest.raises(RuntimeError, match="cublas"):
+        WhisperTranscriber(model="auto", device="cpu", engine="faster-whisper")
+    assert len(CudaFailingModel.calls) == 1
