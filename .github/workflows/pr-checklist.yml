@@ -1,11 +1,13 @@
 name: Pull request checklist
 
-# A contributor's pull request says that the end-to-end test passed on their
-# computer, by its ticked box in the template's checklist
-# (.github/PULL_REQUEST_TEMPLATE.md): CI runs the unit tests, but not the
-# end-to-end test, which needs a language model server. The repository's
-# owner, members and collaborators run it before they merge, so their pull
-# requests are not asked. After tuttle-dev/tuttle's PR template check
+# A contributor's pull request says, by the ticked boxes of the template's
+# checklist (.github/PULL_REQUEST_TEMPLATE.md), that they ran the desktop app
+# with their change and tried it themselves, as a user would, and that the
+# end-to-end test passed on their computer: a change nobody has used in the
+# app is not taken, and CI runs the unit tests, but not the end-to-end test,
+# which needs a language model server. The repository's owner, members and
+# collaborators do both before they merge, so their pull requests are not
+# asked. After tuttle-dev/tuttle's PR template check
 
 on:
   pull_request:
@@ -20,14 +22,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-    - name: The end-to-end test passed on the contributor's computer
+    - name: The contributor tried the app and ran the end-to-end test
       # The body goes through the environment, never into the script itself
       env:
         BODY: ${{ github.event.pull_request.body }}
       run: |
-        if printf '%s\n' "$BODY" | grep -Eiq '^[[:space:]]*[-*] \[x\] The end-to-end test passes'; then
-          echo "The end-to-end test passed on the contributor's computer."
-        else
-          echo "::error::Run the end-to-end test on your computer (cd ui && npm run build && npm run e2e, see docs/development.md), then tick its box in the pull request's checklist."
-          exit 1
+        ticked() { printf '%s\n' "$BODY" | grep -Eiq "^[[:space:]]*[-*] \[x\] $1"; }
+        missing=0
+        if ! ticked "I ran the desktop app"; then
+          echo "::error::Run the desktop app with your change (just dev, see docs/development.md) and try it yourself, as a user would, then tick its box in the pull request's checklist."
+          missing=1
         fi
+        if ! ticked "The end-to-end test passes"; then
+          echo "::error::Run the end-to-end test on your computer (cd ui && npm run build && npm run e2e, see docs/development.md), then tick its box in the pull request's checklist."
+          missing=1
+        fi
+        if [ "$missing" = 0 ]; then echo "The contributor tried the app and ran the end-to-end test."; fi
+        exit "$missing"
