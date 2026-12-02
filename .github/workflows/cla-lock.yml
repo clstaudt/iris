@@ -1,0 +1,25 @@
+# Locks a merged pull request's conversation, so the CLA signatures given in
+# its comments stay as they were signed. This was the CLA action's own doing
+# on every close (cla.yml); there it passed the "CLA" check too, signed or
+# not, and locked pull requests closed without a merge. Nothing from the pull
+# request is checked out or run.
+name: CLA lock
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  lock:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+    - name: Lock the merged pull request
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        NUMBER: ${{ github.event.pull_request.number }}
+      run: gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$NUMBER/lock" -f lock_reason=resolved
