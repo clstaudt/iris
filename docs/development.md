@@ -3,6 +3,7 @@
 ```bash
 just dev                       # the app in development mode (cd ui && npm run dev)
 uv run pytest                  # unit tests
+(cd ui && node --test e2e/*.test.mjs)   # the interface's unit tests, which need only Node
 uv run pytest -m integration   # integration tests, which need Ollama, Kokoro and Whisper
 ```
 

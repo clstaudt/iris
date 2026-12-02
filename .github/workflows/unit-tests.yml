@@ -1,7 +1,14 @@
 name: Unit tests
 
 on:
+  # main and release tags as they are pushed
   push:
+    branches: [main]
+    tags: ["v*"]
+  # Every pull request, a stacked one or one from a fork included: a fork's
+  # pushes run in the fork, so only its pull request runs the tests here. It
+  # tests the branch merged into its base
+  pull_request:
   workflow_dispatch:
   # The macOS leg runs once a week (Sundays) and by hand
   schedule:
@@ -14,8 +21,8 @@ jobs:
       matrix:
         # macOS as the app is built on (pack-electron.yml), for its own code
         # paths: MLX, CoreAudio, the platform branches. Its minutes count ten
-        # times, so it runs once a week and when started by hand; every push
-        # runs Linux
+        # times, so it runs once a week and when started by hand; pushes and
+        # pull requests run Linux
         os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "macos-15"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -56,10 +63,11 @@ jobs:
         mkdir -p "$HF_HOME" "$IRIS_MODELS_DIR"
         uv run --frozen pytest tests/unit -q
 
-  # The app's bridge to the core, with a stand-in core (ui/e2e/fake-core.mjs):
-  # a core that crashes is reported and started again. It needs only Node,
-  # which runs the bridge's TypeScript as it is
-  bridge:
+  # The interface's unit tests (ui/e2e/*.test.mjs): the app's bridge to the
+  # core, with a stand-in core (ui/e2e/fake-core.mjs), so a core that crashes
+  # is reported and started again; the wake word hint, the shutter, the keep
+  # and the tour. They need only Node, which runs the TypeScript as it is
+  ui:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -70,6 +78,6 @@ jobs:
       with:
         node-version: "22"
 
-    - name: Run the bridge tests
-      run: npm run test:bridge
+    - name: Run the interface's unit tests
+      run: node --test e2e/*.test.mjs
       working-directory: ui
