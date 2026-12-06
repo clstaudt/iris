@@ -65,6 +65,15 @@ SWITCH = 2.0
 SWITCH_ELSEWHERE = 10.0
 
 
+def _is_cuda_error(exc: BaseException) -> bool:
+    """Whether a model load failed because CUDA cannot be used: a GPU is
+    visible, but the libraries faster-whisper needs on it (cuBLAS, cuDNN)
+    are missing. Anything else (a bad model name, a download failure) is
+    not a CUDA failure and must not be hidden by a fallback."""
+    text = str(exc).lower()
+    return any(word in text for word in ("cuda", "cublas", "cudnn", "cudart", "gpu"))
+
+
 def is_apple_silicon() -> bool:
     return sys.platform == "darwin" and platform.machine() == "arm64"
 
@@ -188,11 +197,35 @@ class WhisperTranscriber:
             mlx_whisper.transcribe(silence, path_or_hf_repo=self.repo)
         else:
             self.repo = model_repo(self.model_name, "faster-whisper")
-            self.whisper = WhisperModel(
-                str(self.model_path) if self.model_path else self.model_name,
+            self.whisper = self._load_faster_whisper(model)
+
+    def _load_faster_whisper(self, requested_model: str) -> WhisperModel:
+        """Load the faster-whisper model, falling back to the CPU when CUDA
+        cannot be used.
+
+        A visible GPU is not a usable one: faster-whisper on CUDA needs
+        cuBLAS and cuDNN, which Iris does not bundle and many machines
+        lack. When loading on CUDA fails for that reason, the model is
+        loaded on the CPU instead — with the CPU's default model when the
+        user asked for "auto" (large-v3-turbo was picked for the GPU), and
+        with the model they asked for otherwise.
+        """
+        source = str(self.model_path) if self.model_path else self.model_name
+        try:
+            return WhisperModel(
+                source,
                 device=self.device,
                 compute_type="float16" if self.device == "cuda" else "int8",
             )
+        except Exception as exc:  # noqa: BLE001 — the fallback decision is below
+            if self.device != "cuda" or not _is_cuda_error(exc):
+                raise
+            self.device = "cpu"
+            if requested_model == "auto" and not self.model_path:
+                self.model_name = resolve_model("auto", self.engine, "cpu")
+                self.repo = model_repo(self.model_name, "faster-whisper")
+                source = self.model_name
+            return WhisperModel(source, device="cpu", compute_type="int8")
 
     def _segments(
         self,
