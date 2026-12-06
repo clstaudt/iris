@@ -8,6 +8,7 @@ for speech recognition, every shipped plugin, and both speech engines. Then
 one that signing broke, fails here instead of on someone's Mac.
 
     python packaging/smoke_core.py ui/release/mac-arm64/Iris.app
+    python packaging/smoke_core.py ui/release/linux-unpacked/resources/iris-rpc/iris-rpc
     python packaging/smoke_core.py packaging/dist/iris-rpc/iris-rpc
     python packaging/smoke_core.py .venv/bin/python packaging/iris_rpc.py
 
