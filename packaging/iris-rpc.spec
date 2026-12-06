@@ -1,7 +1,8 @@
 # PyInstaller spec for the Python core of the desktop app: a standalone
 # `iris-rpc` folder that Electron starts from the app's Resources.
-# Built by ui/scripts/package-mac.sh for Apple Silicon, with MLX; on Linux
-# (x64) without it, where faster-whisper recognizes speech.
+# Built by ui/scripts/package-mac.sh for Apple Silicon, with MLX, and by
+# ui/scripts/package-linux.sh for Linux (x64) without it, where faster-whisper
+# recognizes speech.
 
 import importlib.util
 import os

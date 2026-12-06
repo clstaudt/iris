@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "description": "Electron UI shell for the Iris voice assistant",
   "author": "Christian Staudt",
+  "homepage": "https://github.com/clstaudt/iris",
+  "desktopName": "iris.desktop",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "dist-electron/main.cjs",
@@ -21,7 +23,8 @@
     "test:keep": "node --test e2e/keep.test.mjs",
     "test:tour": "node --test e2e/tour.test.mjs",
     "icon": "esbuild scripts/icon/render.ts --bundle --format=iife --outfile=dist-electron/icon-render.js && ELECTRON_RUN_AS_NODE= electron scripts/icon/make-icon.cjs",
-    "dist:mac": "bash scripts/package-mac.sh"
+    "dist:mac": "bash scripts/package-mac.sh",
+    "dist:linux": "bash scripts/package-linux.sh"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.0",
@@ -105,6 +108,27 @@
     "dmg": {
       "format": "ULFO",
       "title": "Iris"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "iris",
+      "syncDesktopName": true,
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "synopsis": "A voice and vision assistant",
+      "description": "A voice and vision assistant",
+      "artifactName": "Iris-${version}-linux-${arch}.${ext}",
+      "maintainer": "Christian Staudt"
+    },
+    "deb": {
+      "packageName": "iris"
     }
   }
 }

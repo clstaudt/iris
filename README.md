@@ -113,6 +113,7 @@ Plugins add tools and speech engines: see [Plugins and engines](docs/plugins.md)
 - [Development](docs/development.md)
 - [Testing the voice](docs/voice-tests.md)
 - [Building the macOS app](docs/building-the-macos-app.md)
+- [Building the Ubuntu package](docs/building-the-linux-app.md)
 
 ## Acknowledgments
 
