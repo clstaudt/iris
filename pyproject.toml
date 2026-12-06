@@ -58,6 +58,17 @@ dev = [
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
+# torch from PyTorch's CPU-only index on Linux: PyPI's Linux build brings
+# CUDA (about 2 GB), and Iris runs torch only on the CPU (Pocket TTS).
+# macOS takes torch from PyPI, as before
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
