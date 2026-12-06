@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="License: AGPL-3.0-or-later"></a>
-  <a href="#install"><img src="https://img.shields.io/badge/app-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-lightgrey" alt="App: macOS 14+ on Apple Silicon"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/app-macOS%2014%2B%20%C2%B7%20Ubuntu%2024.04%2B-lightgrey" alt="App: macOS 14+ on Apple Silicon, Ubuntu 24.04+ on x64"></a>
   <a href="#from-source"><img src="https://img.shields.io/badge/python-3.11%20%E2%80%93%203.13-3776ab" alt="Python 3.11 to 3.13"></a>
 </p>
 
@@ -65,7 +65,7 @@ On first launch, a walkthrough finds your model servers and downloads the speech
 
 ## Install
 
-Iris runs on macOS. Linux and Windows are not supported yet: [open an issue](https://github.com/clstaudt/iris/issues/new) to ask for them.
+Iris runs on macOS and Ubuntu. Windows is not supported yet: [open an issue](https://github.com/clstaudt/iris/issues/new) to ask for it.
 
 Iris needs a language model server, such as [Ollama](https://ollama.com/download):
 
@@ -76,6 +76,14 @@ ollama pull qwen3.5:9b
 ### macOS app
 
 For Apple Silicon and macOS 14 or later: download the disk image from [Releases](https://github.com/clstaudt/iris/releases) and drag **Iris** into **Applications**.
+
+### Ubuntu
+
+For Ubuntu 24.04 or later on x64: download the `.deb` package from [Releases](https://github.com/clstaudt/iris/releases) and install it:
+
+```bash
+sudo apt install ./Iris-<version>-linux-amd64.deb
+```
 
 ### From source
 
