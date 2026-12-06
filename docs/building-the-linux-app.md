@@ -22,3 +22,5 @@ To smoke test the core in the package, as the app starts it:
 ```bash
 python packaging/smoke_core.py ui/release/linux-unpacked/resources/iris-rpc/iris-rpc
 ```
+
+**In CI.** `.github/workflows/pack-linux.yml` builds the package on Ubuntu 24.04 from `main` once a week (and by hand), for every tag `v*`, and for pull requests that change how the app is built. It installs the package as a user would, on a system without PortAudio, and smoke tests the core in it. A manual run can keep the package as an artifact for three days.
