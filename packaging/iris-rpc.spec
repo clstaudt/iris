@@ -1,11 +1,15 @@
 # PyInstaller spec for the Python core of the desktop app: a standalone
 # `iris-rpc` folder that Electron starts from the app's Resources.
-# Built by ui/scripts/package-mac.sh; Apple Silicon only (MLX).
+# Built by ui/scripts/package-mac.sh for Apple Silicon, with MLX; on Linux
+# (x64) without it, where faster-whisper recognizes speech.
 
 import importlib.util
 import os
+import sys
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules
+
+MAC = sys.platform == "darwin"
 
 datas, binaries, hiddenimports = [], [], []
 
@@ -16,16 +20,17 @@ datas, binaries, hiddenimports = [], [], []
 # the first import of mlx.core fail; the optional-MLX guard swallows that and
 # the next import aborts the process ("duplicate key ... DeviceType"). Never
 # collect_all("mlx"): a second copy of the library aborts it the same way.
-mlx_lib = os.path.join(importlib.util.find_spec("mlx").submodule_search_locations[0], "lib")
-hiddenimports += collect_submodules("mlx")
-binaries += [(os.path.join(mlx_lib, "libmlx.dylib"), "mlx/lib")]
-datas += [(os.path.join(mlx_lib, "mlx.metallib"), "mlx/lib")]
+if MAC:
+    mlx_lib = os.path.join(importlib.util.find_spec("mlx").submodule_search_locations[0], "lib")
+    hiddenimports += collect_submodules("mlx")
+    binaries += [(os.path.join(mlx_lib, "libmlx.dylib"), "mlx/lib")]
+    datas += [(os.path.join(mlx_lib, "mlx.metallib"), "mlx/lib")]
 
 # Packages that need their data files (models, tables, stubs) or native
 # libraries at runtime, beyond what PyInstaller finds through imports
 for package in (
     "iris",  # personas and roles
-    "mlx_whisper",
+    *(["mlx_whisper"] if MAC else []),
     "faster_whisper",
     "ctranslate2",
     "kokoro_onnx",
@@ -104,6 +109,7 @@ exe = EXE(
     exclude_binaries=True,
     name="iris-rpc",
     console=True,
-    target_arch="arm64",
+    # Apple Silicon only on macOS (MLX); elsewhere the build machine's own
+    target_arch="arm64" if MAC else None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="iris-rpc")
