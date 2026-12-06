@@ -88,6 +88,25 @@ jobs:
         pactl load-module module-null-sink sink_name=silent
         uv run --no-project --python 3.13 packaging/smoke_core.py /opt/Iris/resources/iris-rpc/iris-rpc
 
+    # The installed app starts, Chromium's sandbox with it. Ubuntu's desktop
+    # (23.10 and later) restricts the user namespaces the sandbox needs, and
+    # the package's AppArmor profile lets Iris have them; the restriction is
+    # turned on here, as on a desktop. On a virtual display, Iris must still
+    # run after 30 seconds
+    - name: Start the installed app
+      run: |
+        sudo apt-get install -y xvfb
+        if sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+        fi
+        code=0
+        timeout 30 xvfb-run -a /opt/Iris/iris || code=$?
+        if [ "$code" -ne 124 ]; then
+          echo "::error::Iris exited with code $code within 30 seconds of starting"
+          exit 1
+        fi
+        echo "Iris was still running after 30 seconds"
+
     # A manual run can keep its package for three days; a full storage
     # quota does not fail the build
     - uses: actions/upload-artifact@v7
