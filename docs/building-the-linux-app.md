@@ -15,7 +15,7 @@ To install it:
 sudo apt install ./Iris-<version>-linux-amd64.deb
 ```
 
-It installs Iris in `/opt/Iris` and adds it to the applications. On Ubuntu 24.04 and later it also installs an AppArmor profile, which lets Electron's sandbox start.
+It installs Iris in `/opt/Iris` and adds it to the applications, and apt installs PortAudio (`libportaudio2`) with it, which the core opens the microphone and speaker through. On Ubuntu 24.04 and later it also installs an AppArmor profile, which lets Electron's sandbox start.
 
 To smoke test the core in the package, as the app starts it:
 
