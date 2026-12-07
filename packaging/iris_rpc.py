@@ -41,6 +41,9 @@ ENGINES = {
 # MLX is installed only on Macs; elsewhere faster-whisper recognizes speech
 if sys.platform != "darwin":
     del ENGINES["speech recognition (MLX, Apple GPU)"]
+# Under Wayland the screen is captured through the desktop portal (D-Bus)
+if sys.platform == "linux":
+    ENGINES["screen capture (Wayland)"] = "jeepney.io.blocking"
 
 # What the voices are given to read, and what it must not hold any more
 READS = {

@@ -40,6 +40,8 @@ dependencies = [
     # The voice states persona files bring with a cloned voice, read and
     # written directly, not only through Pocket TTS
     "safetensors>=0.8.0",
+    # The screen under Wayland, through the desktop portal (D-Bus)
+    "jeepney>=0.8.0; sys_platform == 'linux'",
 ]
 
 [project.scripts]
