@@ -279,6 +279,10 @@
       <section class="sec">
         <label class="s-section" for="stage-mic">Input</label>
         <select id="stage-mic" class="s-field" value={selectedMic} onchange={onMicChange}>
+          <!-- No devices listed (Linux): the sound server picks the microphone -->
+          {#if !store.inputDevices.length}
+            <option value={-1}>System default</option>
+          {/if}
           {#each store.inputDevices as device}
             <option value={device.index}>{device.name}</option>
           {/each}

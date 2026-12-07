@@ -799,7 +799,15 @@ class AudioRecorder:
 
     @staticmethod
     def list_input_devices() -> list[dict]:
-        """List available audio input devices as {index, name} dicts."""
+        """List available audio input devices as {index, name} dicts.
+
+        None on Linux, where only the system's default is offered: PortAudio
+        lists ALSA's hardware and plugin devices there (hw:0,0, dmix,
+        pulse, ...), and the sound server may hold the hardware ones. The
+        default goes through the sound server, which listens to the
+        microphone chosen in the system's sound settings."""
+        if sys.platform == "linux":
+            return []
         try:
             with _PORTAUDIO.lock:
                 devices = sd.query_devices()
