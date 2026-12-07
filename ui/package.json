@@ -1,7 +1,7 @@
 {
   "name": "iris-ui",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Electron UI shell for the Iris voice assistant",
   "author": "Christian Staudt",
   "homepage": "https://github.com/clstaudt/iris",
