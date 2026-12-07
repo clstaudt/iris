@@ -1,0 +1,99 @@
+name: Pack Linux App
+
+# The Ubuntu package (.deb, x64), built and tried as the macOS app is
+# (pack-electron.yml): main once a week and by hand, every version tag, and
+# pull requests that change how the app is built. A workflow of its own, so
+# it runs whether or not the macOS build does
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "packaging/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "ui/package.json"
+      - "ui/package-lock.json"
+      - "ui/electron/**"
+      - "ui/electron-builder*"
+      - "ui/build/**"
+      - "ui/scripts/package-linux.sh"
+      - ".github/workflows/pack-linux.yml"
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "Keep the package as an artifact of the run (three days)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pack-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # The oldest Ubuntu the package is for: the frozen core needs the C
+    # library of the system it was built on, or a newer one
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+    - uses: actions/checkout@v6
+
+    # PortAudio, which the core's check imports as the core is frozen
+    - name: Install PortAudio
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libportaudio2
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        version: "latest"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: "22"
+    - name: Install Electron dependencies
+      run: npm ci
+      working-directory: ui
+
+    - name: Package the app
+      run: npm run dist:linux
+      working-directory: ui
+
+    # Installed as a user installs it, on a system without PortAudio: apt
+    # must bring it as a dependency of the package
+    - name: Install the package
+      run: |
+        sudo apt-get remove -y libportaudio2
+        sudo apt-get install -y ./ui/release/*.deb
+
+    # The core in the installed package, started as the app starts it: it
+    # must answer the app's first requests and find every engine. Offline,
+    # in an empty home, with no models. PortAudio's PulseAudio backend will
+    # not start without a sound server, so one runs with a null output
+    - name: Smoke test the core in the package
+      timeout-minutes: 15
+      run: |
+        sudo apt-get install -y pulseaudio
+        pulseaudio --start --exit-idle-time=-1
+        pactl load-module module-null-sink sink_name=silent
+        uv run --no-project --python 3.13 packaging/smoke_core.py /opt/Iris/resources/iris-rpc/iris-rpc
+
+    # A manual run can keep its package for three days; a full storage
+    # quota does not fail the build
+    - uses: actions/upload-artifact@v7
+      if: github.event_name == 'workflow_dispatch' && inputs.keep
+      continue-on-error: true
+      with:
+        name: Iris-${{ github.sha }}-linux-amd64
+        path: ui/release/*.deb
+        retention-days: 3
