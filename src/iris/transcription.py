@@ -5,6 +5,8 @@ the GPU: several times faster than CPU decoding, and it leaves the CPU idle.
 Everywhere else faster-whisper (CTranslate2) runs, on CUDA when available.
 """
 
+import ctypes
+import logging
 import platform
 import sys
 import threading
@@ -32,7 +34,14 @@ except ImportError:
 
 warnings.filterwarnings("ignore")
 
+logger = logging.getLogger(__name__)
+
 SAMPLE_RATE = 16000
+
+# What CTranslate2 loads to run on an NVIDIA GPU under Linux, besides the
+# driver: its wheel carries only cuDNN's core library, and neither the driver
+# nor Iris brings cuBLAS or cuDNN's sub-libraries
+CUDA_LIBRARIES = ("libcublas.so.12", "libcudnn_ops.so.9", "libcudnn_cnn.so.9")
 
 # Segments Whisper itself rates as more likely silence than speech are dropped
 NO_SPEECH_THRESHOLD = 0.6
@@ -77,11 +86,30 @@ def resolve_engine(engine: str = "auto") -> str:
     return engine
 
 
+_cuda_usable: bool | None = None
+
+
+def cuda_usable() -> bool:
+    """Whether faster-whisper can run on an NVIDIA GPU here: one is found
+    and, on Linux, CUDA's libraries load. Told once per process."""
+    global _cuda_usable
+    if _cuda_usable is None:
+        _cuda_usable = ctranslate2.get_cuda_device_count() > 0
+        if _cuda_usable and sys.platform == "linux":
+            try:
+                for library in CUDA_LIBRARIES:
+                    ctypes.CDLL(library)
+            except OSError as e:
+                logger.info("Speech recognition runs on the CPU: a GPU is there, but %s", e)
+                _cuda_usable = False
+    return _cuda_usable
+
+
 def resolve_device(engine: str, device: str = "auto") -> str:
     if engine == "mlx":
         return "gpu"
     if device == "auto":
-        return "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+        return "cuda" if cuda_usable() else "cpu"
     return device
 
 

@@ -12,6 +12,7 @@ from iris.transcription import (
     WhisperTranscriber,
     language_heard,
     model_repo,
+    resolve_device,
     resolve_engine,
     resolve_model,
 )
@@ -46,6 +47,56 @@ def test_auto_model_is_turbo_on_a_gpu_and_small_on_a_cpu():
     assert resolve_model("auto", "faster-whisper", "cpu") == "small"
     assert resolve_model("turbo", "faster-whisper", "cpu") == "large-v3-turbo"
     assert resolve_model("base", "mlx", "gpu") == "base"
+
+
+def _gpu(monkeypatch, platform: str, missing: tuple[str, ...] = ()):
+    """An NVIDIA GPU on this platform, where the libraries named are missing."""
+    loaded = []
+
+    def load(library):
+        if library in missing:
+            raise OSError(f"{library}: cannot open shared object file")
+        loaded.append(library)
+
+    monkeypatch.setattr(transcription, "_cuda_usable", None)
+    monkeypatch.setattr(transcription.sys, "platform", platform)
+    monkeypatch.setattr(transcription.ctranslate2, "get_cuda_device_count", lambda: 1)
+    monkeypatch.setattr(transcription.ctypes, "CDLL", load)
+    return loaded
+
+
+def test_a_gpu_with_cudas_libraries_is_used_on_linux(monkeypatch):
+    loaded = _gpu(monkeypatch, "linux")
+    assert resolve_device("faster-whisper") == "cuda"
+    assert loaded == list(transcription.CUDA_LIBRARIES)
+    assert resolve_model("auto", "faster-whisper", resolve_device("faster-whisper")) == (
+        "large-v3-turbo"
+    )
+
+
+def test_a_gpu_without_cudas_libraries_leaves_linux_on_the_cpu(monkeypatch):
+    _gpu(monkeypatch, "linux", missing=("libcublas.so.12",))
+    device = resolve_device("faster-whisper")
+    assert device == "cpu"
+    assert resolve_model("auto", "faster-whisper", device) == "small"
+
+
+def test_no_gpu_means_the_cpu(monkeypatch):
+    _gpu(monkeypatch, "linux")
+    monkeypatch.setattr(transcription.ctranslate2, "get_cuda_device_count", lambda: 0)
+    assert resolve_device("faster-whisper") == "cpu"
+
+
+def test_elsewhere_a_gpu_is_used_without_looking_for_linuxs_libraries(monkeypatch):
+    loaded = _gpu(monkeypatch, "win32", missing=transcription.CUDA_LIBRARIES)
+    assert resolve_device("faster-whisper") == "cuda"
+    assert loaded == []
+
+
+def test_a_device_asked_for_is_kept(monkeypatch):
+    _gpu(monkeypatch, "linux", missing=transcription.CUDA_LIBRARIES)
+    assert resolve_device("faster-whisper", "cuda") == "cuda"
+    assert resolve_device("mlx") == "gpu"
 
 
 def test_each_engine_downloads_its_own_weights():
