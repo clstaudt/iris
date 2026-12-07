@@ -2,8 +2,9 @@ name: Pack Linux App
 
 # The Ubuntu package (.deb, x64), built and tried as the macOS app is
 # (pack-electron.yml): main once a week and by hand, every version tag, and
-# pull requests that change how the app is built. A workflow of its own, so
-# it runs whether or not the macOS build does
+# pull requests that change how the app is built. A tag's package goes to
+# its release. A workflow of its own, so it runs whether or not the macOS
+# build does
 on:
   schedule:
     - cron: "0 3 * * 0"
@@ -30,7 +31,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: pack-linux-${{ github.ref }}
@@ -106,6 +107,18 @@ jobs:
           exit 1
         fi
         echo "Iris was still running after 30 seconds"
+
+    # A tag's package goes to its release, beside the macOS disk image; a
+    # draft release, without notes, is made if there is none yet
+    - name: Upload the package to the release
+      if: startsWith(github.ref, 'refs/tags/')
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        tag="${GITHUB_REF#refs/tags/}"
+        gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Iris $tag" --notes "" --draft
+        gh release upload "$tag" ui/release/*.deb --repo "$GITHUB_REPOSITORY" --clobber
 
     # A manual run can keep its package for three days; a full storage
     # quota does not fail the build
